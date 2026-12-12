@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{AgentBridgeError, Result};
 
+#[cfg(feature = "os-keyring")]
 const KEYRING_SERVICE: &str = "dev.abuabdillatief.agentbridge";
 const CONTROLLER_KEY_ACCOUNT: &str = "controller-ed25519-pkcs8";
 
@@ -259,10 +260,12 @@ pub trait SecretStore: Send + Sync {
 }
 
 /// OS Keychain secret store (macOS Keychain / Linux Secret Service).
+#[cfg(feature = "os-keyring")]
 pub struct OsKeyringStore {
     service: String,
 }
 
+#[cfg(feature = "os-keyring")]
 impl Default for OsKeyringStore {
     fn default() -> Self {
         Self {
@@ -271,6 +274,7 @@ impl Default for OsKeyringStore {
     }
 }
 
+#[cfg(feature = "os-keyring")]
 impl OsKeyringStore {
     pub fn new(service: impl Into<String>) -> Self {
         Self {
@@ -279,6 +283,7 @@ impl OsKeyringStore {
     }
 }
 
+#[cfg(feature = "os-keyring")]
 impl SecretStore for OsKeyringStore {
     fn backend_name(&self) -> &'static str {
         #[cfg(target_os = "macos")]
@@ -394,17 +399,20 @@ impl SecretStore for FileSecretStore {
 /// in headless/CI environments or when `AGENTBRIDGE_SECRET_BACKEND=file` is set.
 pub struct AutoSecretStore {
     fallback_dir: PathBuf,
+    #[cfg(feature = "os-keyring")]
     force_file: bool,
 }
 
 impl AutoSecretStore {
     pub fn new(fallback_dir: impl AsRef<Path>) -> Self {
+        #[cfg(feature = "os-keyring")]
         let force_file = std::env::var("AGENTBRIDGE_SECRET_BACKEND")
             .map(|v| v.eq_ignore_ascii_case("file"))
             .unwrap_or(false)
             || std::env::var("CI").is_ok();
         Self {
             fallback_dir: fallback_dir.as_ref().to_path_buf(),
+            #[cfg(feature = "os-keyring")]
             force_file,
         }
     }
@@ -414,6 +422,7 @@ impl AutoSecretStore {
     }
 }
 
+#[cfg(feature = "os-keyring")]
 impl SecretStore for AutoSecretStore {
     fn backend_name(&self) -> &'static str {
         if self.force_file {
@@ -462,6 +471,25 @@ impl SecretStore for AutoSecretStore {
             let _ = OsKeyringStore::default().delete_secret(account);
         }
         Ok(())
+    }
+}
+
+#[cfg(not(feature = "os-keyring"))]
+impl SecretStore for AutoSecretStore {
+    fn backend_name(&self) -> &'static str {
+        "file-0600"
+    }
+
+    fn get_secret(&self, account: &str) -> Result<Option<SecretString>> {
+        self.file_store().get_secret(account)
+    }
+
+    fn set_secret(&self, account: &str, value: &SecretString) -> Result<()> {
+        self.file_store().set_secret(account, value)
+    }
+
+    fn delete_secret(&self, account: &str) -> Result<()> {
+        self.file_store().delete_secret(account)
     }
 }
 

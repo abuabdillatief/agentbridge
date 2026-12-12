@@ -10,6 +10,8 @@ pub mod client;
 pub mod discovery;
 pub mod error;
 pub mod identity;
+#[cfg(feature = "mount")]
+pub mod mount;
 pub mod protocol;
 pub mod store;
 pub mod tls;

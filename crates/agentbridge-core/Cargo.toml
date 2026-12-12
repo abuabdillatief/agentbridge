@@ -5,6 +5,11 @@ edition.workspace = true
 license.workspace = true
 description = "Core protocol, cryptographic pairing, discovery, mount backends, and remote execution client for AgentBridge"
 
+[features]
+default = ["mount", "os-keyring"]
+mount = ["dep:nfsserve", "dep:fuser"]
+os-keyring = ["dep:keyring"]
+
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
@@ -28,18 +33,17 @@ thiserror.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
 tracing.workspace = true
-uuid.workspace = true
 x509-parser.workspace = true
 zeroize.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-keyring = { version = "3", features = ["apple-native"] }
-nfsserve = "0.11"
+keyring = { version = "3", features = ["apple-native"], optional = true }
+nfsserve = { version = "0.11", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-keyring = { version = "3", features = ["sync-secret-service"] }
-fuser = "0.15"
-nfsserve = "0.11"
+keyring = { version = "3", features = ["sync-secret-service"], optional = true }
+fuser = { version = "0.15", optional = true }
+nfsserve = { version = "0.11", optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true

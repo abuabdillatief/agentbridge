@@ -39,6 +39,34 @@ export interface DiscoverySnapshot {
   machines: DiscoveredMachine[];
 }
 
+export interface WorkspaceInfo {
+  name: string;
+  remote_path: string;
+  read_only: boolean;
+}
+
+export interface MachineInfo {
+  machine_id: string;
+  hostname: string;
+  os: string;
+  arch: string;
+  companion_version: string;
+  protocol_version: number;
+  disk_free_bytes: number;
+  disk_total_bytes: number;
+  workspaces: WorkspaceInfo[];
+}
+
+export interface ActiveMountInfo {
+  id: string;
+  machine_name: string;
+  workspace_name: string;
+  mount_point: string;
+  backend: string;
+  read_only: boolean;
+  mounted_at: string;
+}
+
 export interface DashboardState {
   version: string;
   protocol_version: number;
@@ -46,4 +74,15 @@ export interface DashboardState {
   mount_root: string;
   identity: PublicIdentity;
   discovery: DiscoverySnapshot;
+  active_mounts: ActiveMountInfo[];
+}
+
+export interface RemoteExecOutput {
+  exec_id: string;
+  exit_code: number;
+  timed_out: boolean;
+  cancelled: boolean;
+  duration_ms: number;
+  stdout: string;
+  stderr: string;
 }

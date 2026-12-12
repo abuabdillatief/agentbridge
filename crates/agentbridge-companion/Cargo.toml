@@ -6,7 +6,7 @@ license.workspace = true
 description = "Unprivileged remote companion daemon for AgentBridge"
 
 [dependencies]
-agentbridge-core = { path = "../agentbridge-core" }
+agentbridge-core = { path = "../agentbridge-core", default-features = false }
 anyhow.workspace = true
 base64.workspace = true
 chrono.workspace = true

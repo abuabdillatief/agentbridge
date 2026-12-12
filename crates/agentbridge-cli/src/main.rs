@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use agentbridge_core::bootstrap::{bootstrap_and_pair_via_ssh, SshBootstrapOptions};
 use agentbridge_core::client::CompanionClient;
 use agentbridge_core::discovery::discover_all;
 use agentbridge_core::identity::{AutoSecretStore, DeviceIdentity, SecretStore};
+use agentbridge_core::mount::{default_mount_backend, mount_path_for, os_unmount, MountSpec};
 use agentbridge_core::protocol::ExecStream;
 use agentbridge_core::store::{ControllerConfig, ManualHost, TransportKind};
 use agentbridge_core::{DEFAULT_COMPANION_PORT, PROTOCOL_VERSION};
@@ -87,6 +90,34 @@ enum Commands {
         /// Command and arguments (after --)
         #[arg(required = true, last = true)]
         argv: Vec<String>,
+    },
+    /// Mount a remote workspace locally (blocks until Ctrl+C / SIGTERM, then unmounts cleanly)
+    Mount {
+        /// Paired machine name, ID, or IP
+        machine: String,
+        /// Permitted workspace name on the remote companion
+        workspace: String,
+        /// Optional custom local mount point (defaults to ~/AgentBridge/<machine>/<workspace>)
+        #[arg(long)]
+        mount_point: Option<PathBuf>,
+        /// Mount read-only
+        #[arg(long)]
+        read_only: bool,
+    },
+    /// Unmount a locally mounted workspace path
+    Unmount {
+        /// Local mount path to unmount
+        path: PathBuf,
+    },
+    /// Generate .agentbridge/INSTRUCTIONS.md for local AI coding agents
+    Instructions {
+        /// Paired machine name
+        machine: String,
+        /// Workspace name
+        workspace: String,
+        /// Output path (defaults to stdout)
+        #[arg(long)]
+        output: Option<PathBuf>,
     },
     /// Manage manual SSH/direct host entries
     Host {
@@ -351,6 +382,114 @@ async fn main() -> anyhow::Result<()> {
             }
             if outcome.exit_code != 0 {
                 std::process::exit(outcome.exit_code);
+            }
+        }
+        Commands::Mount {
+            machine,
+            workspace,
+            mount_point,
+            read_only,
+        } => {
+            let paired = config
+                .find_paired(&machine)
+                .ok_or_else(|| anyhow::anyhow!("machine '{machine}' is not paired"))?
+                .clone();
+            let identity = DeviceIdentity::load_or_create_controller(&secret_store)?;
+            let client = Arc::new(CompanionClient::connect_paired(&identity, &paired).await?);
+
+            // Check remote workspace read_only flag so UI/mount flags match server policy
+            let workspaces = client.list_workspaces().await?;
+            let remote_ws = workspaces
+                .iter()
+                .find(|w| w.name == workspace)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "workspace '{workspace}' is not permitted on '{}'",
+                        paired.name
+                    )
+                })?;
+
+            let target = mount_point.unwrap_or_else(|| {
+                mount_path_for(&config.effective_mount_root(), &paired.name, &workspace)
+            });
+            let effective_ro = read_only || remote_ws.read_only;
+
+            let backend = default_mount_backend();
+            let handle = backend
+                .mount(
+                    client,
+                    MountSpec {
+                        machine_name: paired.name.clone(),
+                        workspace_name: workspace.clone(),
+                        mount_point: target.clone(),
+                        read_only: effective_ro,
+                    },
+                )
+                .await?;
+
+            println!(
+                "Mounted {}:{} at {} (backend={}, read_only={})",
+                paired.name,
+                workspace,
+                handle.info.mount_point.display(),
+                handle.info.backend,
+                effective_ro
+            );
+            println!("Press Ctrl+C to unmount cleanly.");
+
+            #[cfg(unix)]
+            {
+                let mut sigterm =
+                    tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => {}
+                    _ = sigterm.recv() => {}
+                }
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+
+            println!("Unmounting {}...", target.display());
+            handle.unmount()?;
+            println!("Unmounted cleanly.");
+        }
+        Commands::Unmount { path } => {
+            os_unmount(&path)?;
+            println!("Unmounted {}", path.display());
+        }
+        Commands::Instructions {
+            machine,
+            workspace,
+            output,
+        } => {
+            let mount_path = mount_path_for(&config.effective_mount_root(), &machine, &workspace);
+            let doc = format!(
+                "# AgentBridge Workspace Instructions\n\n\
+This workspace is mounted locally from remote machine **`{machine}`** (workspace **`{workspace}`**).\n\n\
+- **Local mounted path**: `{}`\n\
+- **Edit files directly** in the mounted directory as normal local files.\n\
+- **Run builds, tests, git, and package managers remotely** on `{machine}` using:\n\n\
+```bash\n\
+agentbridge exec {machine} -w {workspace} -- <command> [args...]\n\
+```\n\n\
+Examples:\n\
+```bash\n\
+agentbridge exec {machine} -w {workspace} -- git status\n\
+agentbridge exec {machine} -w {workspace} -- cargo test\n\
+```\n\n\
+Remote commands execute inside the permitted workspace root on `{machine}` as the remote unprivileged user.\n",
+                mount_path.display()
+            );
+            if let Some(out_path) = output {
+                if let Some(parent) = out_path.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&out_path, doc)?;
+                println!("Wrote {}", out_path.display());
+            } else {
+                print!("{doc}");
             }
         }
         Commands::Host { action } => match action {

@@ -1,0 +1,6 @@
+target/
+apps/
+.git/
+docs/
+tests/
+node_modules/
