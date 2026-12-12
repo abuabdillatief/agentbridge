@@ -1,0 +1,45 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/agentbridge-core",
+    "crates/agentbridge-companion",
+    "crates/agentbridge-cli",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/abuabdillatief/agentbridge"
+authors = ["Rendra <abuabdillatief@users.noreply.github.com>"]
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+ed25519-dalek = { version = "2", features = ["rand_core", "pkcs8"] }
+hex = "0.4"
+hostname = "0.4"
+libc = "0.2"
+rand = "0.8"
+rcgen = { version = "0.13", features = ["crypto", "ring", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+secrecy = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+x509-parser = "0.16"
+zeroize = "1"

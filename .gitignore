@@ -1,0 +1,24 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Node / Frontend
+node_modules/
+apps/desktop/dist/
+apps/desktop/.vite/
+
+# Tauri
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/
+
+# OS & Editors
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Local test & runtime state
+.env
+.env.local
+tests/docker-e2e/.runtime/
