@@ -5,10 +5,14 @@
 //! filesystem mount backends (`nfsserve` on macOS, `fuser` on Linux),
 //! and the remote execution client.
 
+pub mod bootstrap;
+pub mod client;
 pub mod discovery;
 pub mod error;
 pub mod identity;
+pub mod protocol;
 pub mod store;
+pub mod tls;
 
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const DEFAULT_COMPANION_PORT: u16 = 48721;
